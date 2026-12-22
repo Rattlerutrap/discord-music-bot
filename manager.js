@@ -1,5 +1,8 @@
+const { spawn } = require('node:child_process');
 const {
 	createAudioPlayer,
+	createAudioResource,
+	StreamType,
 	joinVoiceChannel,
 	getVoiceConnection,
 	AudioPlayerStatus,
@@ -10,6 +13,8 @@ let leaveTimer = null;
 let guildId = null;
 const queue = [];
 let voice = null;
+let currentTrack = null;
+let nextTrack = null;
 
 function getPlayer(connection, currentGuildId) {
 	guildId = currentGuildId;
@@ -23,7 +28,10 @@ function getPlayer(connection, currentGuildId) {
 			clearLeaveTime();
 		});
 		player.on(AudioPlayerStatus.Idle, () => {
-			if (queue.length > 0) {
+			killTrack(currentTrack);
+			currentTrack = null;
+
+			if (nextTrack || queue.length > 0) {
 				playNextTrack().catch((error) => console.error('playNextTrack error:', error));
 			}
 			else {
@@ -51,6 +59,8 @@ function setLeaveTime() {
 	leaveTimer = setTimeout(() => {
 		leaveTimer = null;
 		player = null;
+		killTrack(currentTrack);
+		currentTrack = null;
 
 		const connection = getVoiceConnection(guildId);
 		if (connection) {
@@ -60,8 +70,39 @@ function setLeaveTime() {
 	}, 600_000);
 }
 
-async function addToQueue(resource, voiceInfo) {
-	queue.push(resource);
+function spawnTrack(query) {
+	const ytdlp = spawn('yt-dlp', ['-f', 'bestaudio', '-o', '-', query], {
+		stdio: ['ignore', 'pipe', 'ignore'],
+	});
+
+	ytdlp.on('error', (error) => console.error('yt-dlp error:', error));
+
+	const resource = createAudioResource(ytdlp.stdout, {
+		inputType: StreamType.Arbitrary,
+		inlineVolume: true,
+		metadata: { title: query },
+	});
+
+	return { process: ytdlp, resource };
+}
+
+function killTrack(track) {
+	if (!track) return;
+
+	track.resource.playStream.destroy();
+	track.process.stdout?.destroy();
+	track.process.kill();
+}
+
+function prepareNextTrack() {
+	if (nextTrack || queue.length === 0) return;
+
+	const query = queue.shift();
+	nextTrack = spawnTrack(query);
+}
+
+async function addToQueue(query, voiceInfo) {
+	queue.push(query);
 	voice = voiceInfo;
 
 	if (!player || player.state.status === AudioPlayerStatus.Idle) {
@@ -69,12 +110,23 @@ async function addToQueue(resource, voiceInfo) {
 		return playNextTrack();
 	}
 
+	prepareNextTrack();
 	return false;
 }
 
 async function playNextTrack() {
-	const resource = queue.shift();
-	if (!resource || !voice) return false;
+	if (!voice || (!nextTrack && queue.length === 0)) return false;
+
+	killTrack(currentTrack);
+	currentTrack = null;
+
+	let track = nextTrack;
+	nextTrack = null;
+
+	if (!track) {
+		const query = queue.shift();
+		track = spawnTrack(query);
+	}
 
 	const { guildId, channelId, adapterCreator } = voice;
 
@@ -95,7 +147,10 @@ async function playNextTrack() {
 
 	const player = getPlayer(connection, guildId);
 
-	player.play(resource);
+	currentTrack = track;
+	player.play(track.resource);
+
+	prepareNextTrack();
 
 	return true;
 }
@@ -106,6 +161,11 @@ function reset(currentGuildId) {
 	clearLeaveTime();
 	queue.length = 0;
 	voice = null;
+
+	killTrack(currentTrack);
+	currentTrack = null;
+	killTrack(nextTrack);
+	nextTrack = null;
 
 	if (player) {
 		player.removeAllListeners();
@@ -124,18 +184,21 @@ function reset(currentGuildId) {
 }
 
 function clearQueue() {
-    queue.length = 0;
-    console.log('Clear queue');
+	queue.length = 0;
 
-    return true;
+	killTrack(nextTrack);
+	nextTrack = null;
+
+	console.log('Clear queue');
+	return true;
 }
 
-module.exports = { 
-    getPlayer, 
-    getExistingPlayer, 
-    clearLeaveTime, 
-    setLeaveTime, 
-    addToQueue,
-    reset,
-    clearQueue,
+module.exports = {
+	getPlayer,
+	getExistingPlayer,
+	clearLeaveTime,
+	setLeaveTime,
+	addToQueue,
+	reset,
+	clearQueue,
 };

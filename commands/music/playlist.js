@@ -1,11 +1,6 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { addToQueue } = require('../../manager');
-const { spawn } = require('node:child_process');
 const { playlists } = require('../../playlists');
-const {
-	createAudioResource,
-	StreamType,
-} = require('@discordjs/voice');
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -36,23 +31,18 @@ module.exports = {
 
         const playlist = playlists.get(query);
 
+        if (!playlist) {
+            return interaction.editReply('Playlist not found');
+        }
+
+        const voiceInfo = {
+            guildId: interaction.guildId,
+            channelId: channel.id,
+            adapterCreator: interaction.guild.voiceAdapterCreator,
+        };
+
         for (const url of playlist) {
-            const ytdlp = spawn('yt-dlp', ['-f', 'bestaudio', '-o', '-', url], {
-			    stdio: ['ignore', 'pipe', 'ignore'],
-		    });
-            ytdlp.on('error', (error) => console.error('yt-dlp error:', error));
-
-            const resource = createAudioResource(ytdlp.stdout, {
-                inputType: StreamType.Arbitrary,
-                inlineVolume: true,
-                metadata: { title: url },
-            });
-
-            await addToQueue(resource, {
-                guildId: interaction.guildId,
-                channelId: channel.id,
-                adapterCreator: interaction.guild.voiceAdapterCreator,
-            });
+            await addToQueue(url, voiceInfo);
         }
         await interaction.editReply(
             `${query} added to queue`,

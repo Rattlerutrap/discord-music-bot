@@ -1,10 +1,5 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { addToQueue } = require('../../manager');
-const { spawn } = require('node:child_process');
-const {
-	createAudioResource,
-	StreamType,
-} = require('@discordjs/voice');
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -27,19 +22,7 @@ module.exports = {
 
 		const query = interaction.options.getString('query', true);
 
-		const ytdlp = spawn('yt-dlp', ['-f', 'bestaudio', '-o', '-', query], {
-			stdio: ['ignore', 'pipe', 'ignore'],
-		});
-
-		ytdlp.on('error', (error) => console.error('yt-dlp error:', error));
-
-		const resource = createAudioResource(ytdlp.stdout, {
-			inputType: StreamType.Arbitrary,
-			inlineVolume: true,
-			metadata: { title: query },
-		});
-
-		const started = await addToQueue(resource, {
+		const started = await addToQueue(query, {
 			guildId: interaction.guildId,
 			channelId: channel.id,
 			adapterCreator: interaction.guild.voiceAdapterCreator,
