@@ -1,5 +1,5 @@
 const {
-    createAudioPlayer,
+	createAudioPlayer,
 	joinVoiceChannel,
 	getVoiceConnection,
 	AudioPlayerStatus,
@@ -24,11 +24,11 @@ function getPlayer(connection, currentGuildId) {
 		});
 		player.on(AudioPlayerStatus.Idle, () => {
 			if (queue.length > 0) {
-		        playNextTrack().catch((error) => console.error('playNextTrack error:', error));
-	        }
-            else {
-		        setLeaveTime();
-	        }
+				playNextTrack().catch((error) => console.error('playNextTrack error:', error));
+			}
+			else {
+				setLeaveTime();
+			}
 		});
 	}
 
@@ -123,4 +123,19 @@ function reset(currentGuildId) {
 	return true;
 }
 
-module.exports = { getPlayer, getExistingPlayer, clearLeaveTime, setLeaveTime, addToQueue, reset };
+function clearQueue() {
+    queue.length = 0;
+    console.log('Clear queue');
+
+    return true;
+}
+
+module.exports = { 
+    getPlayer, 
+    getExistingPlayer, 
+    clearLeaveTime, 
+    setLeaveTime, 
+    addToQueue,
+    reset,
+    clearQueue,
+};

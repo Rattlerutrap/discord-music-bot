@@ -40,13 +40,13 @@ module.exports = {
 		});
 
 		const started = await addToQueue(resource, {
-		guildId: interaction.guildId,
-		channelId: channel.id,
-		adapterCreator: interaction.guild.voiceAdapterCreator,
-	});
+			guildId: interaction.guildId,
+			channelId: channel.id,
+			adapterCreator: interaction.guild.voiceAdapterCreator,
+		});
 
-	await interaction.editReply(
-		started ? `Playing: ${query}` : `Added to queue: ${query}`,
+		await interaction.editReply(
+			started ? `Playing: ${query}` : `Added to queue: ${query}`,
 		);
 	},
 };
