@@ -11,3 +11,6 @@ npm-debug.log*
 
 # agents
 opencode.json
+
+# private
+playlists.js

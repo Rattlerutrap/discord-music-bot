@@ -1,0 +1,9 @@
+const playlists = new Map()
+
+playlists.set('название', [
+    // массив ссылок
+])
+
+module.exports = {
+    playlists
+}
