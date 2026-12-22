@@ -1,0 +1,13 @@
+# secrets
+config.json
+.env
+
+# dependencies
+node_modules/
+
+# logs
+*.log
+npm-debug.log*
+
+# agents
+opencode.json
